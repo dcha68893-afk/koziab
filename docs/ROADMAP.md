@@ -1,64 +1,51 @@
 # NECPRA AI development roadmap
 
-Every milestone needs working code, tests, data provenance and evaluation evidence.
+A milestone is complete only when its code, data, tests and evidence are complete. Previously implemented foundations are not to be rebuilt in later milestones.
 
-## Milestone 0 — Foundation
-- Establish repository, environment, architecture and data rules.
-- Add a small transformer, byte tokenizer, local training and local generation.
-- Verify the core pipeline with automated tests.
+## Completed software foundations
+- [x] Repository, architecture, data governance and offline-first principles.
+- [x] Decoder-only transformer, byte tokenizer and project-owned byte-level BPE.
+- [x] Local dataset preparation with deterministic splits and manifest.
+- [x] Local base-model training, checkpointing, generation and held-out next-token evaluation.
+- [x] Reviewed conversational JSONL metadata validator.
+- [x] Language-by-language tokenizer benchmark tooling.
+- [x] Response-only single-turn and multi-turn supervised fine-tuning implementation.
+- [x] Local task-level exact-match evaluation harness.
+- [x] Offline BM25 retrieval over approved local TXT/Markdown content.
+- [x] Explicitly confirmed local memory add/list/update/delete prototype.
+- [x] Permission-checked local tool registry with confirmation gates.
 
-## Milestone 1 — First model trained from random weights
-- Prepare a lawful, documented starter corpus.
-- Train the byte-token baseline from random initialisation.
-- Save a checkpoint and generate text locally.
-- Record validation loss, tokens processed, compute and limitations.
+## Remaining work — evidence and product readiness
 
-## Milestone 2 — Data and tokenizer quality
-- Build corpus ingestion, normalisation, deduplication and filtering.
-- Expand English, Kiswahili and Kenyan code-switching coverage.
-- Implement a project-owned byte-level BPE tokenizer with byte fallback.
-- Measure vocabulary size, compression ratio and language-specific token fragmentation.
-- Track source, licence, consent, language and filtering decisions.
+### Data and reproducibility
+- [ ] Create sufficiently large, rights-cleared, human-reviewed English, Kiswahili, Sheng and code-switch corpora.
+- [ ] Establish an immutable, representative task evaluation set with human-scored semantic correctness.
+- [ ] Run automated tests successfully and fix all failures.
+- [ ] Train and evaluate a reproducible base checkpoint; record dataset, tokenizer and checkpoint hashes.
+- [ ] Run tokenizer benchmarks on held-out language-balanced examples.
 
-## Milestone 3 — Stronger language model
-- Scale only when data and compute justify it.
-- Improve training stability, checkpoint recovery and experiment tracking.
-- Evaluate on held-out, domain-balanced tests.
-- Develop carefully curated instruction data.
+### Conversational capability
+- [ ] Build labelled intent, paraphrase, correction, ambiguity and colloquial-language test suites.
+- [ ] Measure semantic correctness, groundedness, uncertainty and refusal, not only exact string match.
+- [ ] Benchmark lexical retrieval against real NECPRA help queries; add semantic retrieval only if it materially improves measured results.
+- [ ] Integrate the memory prototype with encrypted Android storage and the app's privacy controls.
+- [ ] Implement typed, schema-validated NECPRA app handlers with authoritative database reads, permission checks and confirmation for consequential actions.
 
-## Milestone 4 — Conversational intelligence
-- Train instruction-following behaviour using project-curated examples.
-- Add dialogue context and turn management.
-- Evaluate instruction adherence, factuality, uncertainty and refusal behaviour.
+### Kenyan speech
+- [ ] Integrate and benchmark local/offline speech recognition and speech synthesis.
+- [ ] Evaluate Kenyan accents, background noise, colloquial speech, repairs and code-switching.
+- [ ] Confirm uncertain speech before financial or account-changing actions.
 
-## Milestone 5 — Knowledge, memory and reasoning
-- Add a versioned local knowledge store and on-device retrieval.
-- Add user-controlled memory with inspection and deletion.
-- Build verified tool interfaces for app actions.
-- Evaluate arithmetic, structured reasoning and task completion.
+### NECPRA product integration
+- [ ] Inspect the current NECPRA app repository and design a stable local AI interface.
+- [ ] Integrate Duka, Wallet, Chama, Friends, Groups, Messenger, Status and Settings with trusted app data.
+- [ ] Use deterministic local database queries and calculators for balances, stock, counts and transactions; never let the language model invent them.
+- [ ] Package a compatible model runtime and assets for Android.
+- [ ] Test airplane mode, restart, low storage, upgrades, latency, memory and battery on target devices.
 
-## Milestone 6 — Kenyan language and voice
-- Support English, Kiswahili, Sheng and natural code-switching.
-- Evaluate speech recognition and speech generation as separate components.
-- Test accents, noisy audio, grammar variation and paraphrases.
-- Require confidence checks before interpreting consequential voice commands.
-
-## Milestone 7 — Offline NECPRA deployment
-- Integrate Duka, Wallet, Chama, Friends, Groups, Messenger, Status and Settings through authenticated local interfaces.
-- Profile memory, model size, latency and tokens/second on target Android devices.
-- Evaluate quantisation and a mobile inference runtime.
-- Package model assets for offline use and test airplane mode, restart and low-storage conditions.
-- Keep updates and sync optional; preserve the last known-good local model.
-
-## Milestone 8 — Research and releases
-- Maintain regression datasets and release gates.
-- Version data, tokenizer, model, configuration and evaluation reports together.
-- Monitor quality, latency, memory and safety.
-- Reproduce releases before replacing them.
-
-## Immediate next work
-1. Run the automated tests on a machine with the declared Python/PyTorch dependencies.
-2. Prepare a larger approved corpus with documented rights and language coverage.
-3. Measure BPE compression and fragmentation by language against the byte baseline.
-4. Run a small CPU training experiment and evaluate on untouched test data.
-5. Record the baseline before increasing model size.
+### Release gate
+- [ ] Automated tests pass on CI.
+- [ ] Base and instruction checkpoints have reproducible evaluation reports.
+- [ ] Human-reviewed task tests meet agreed accuracy thresholds across supported languages.
+- [ ] No hidden cloud inference dependency; offline tests pass.
+- [ ] Security, privacy, safety and app-action permission tests pass.

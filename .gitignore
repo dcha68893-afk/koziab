@@ -8,10 +8,14 @@ venv/
 !.env.example
 data/raw/*
 data/processed/*
+data/curated/*
+data/evaluation/*
+reports/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 checkpoints/*
 !checkpoints/.gitkeep
+tokenizers/*.json
 runs/
 *.pt
 *.pth

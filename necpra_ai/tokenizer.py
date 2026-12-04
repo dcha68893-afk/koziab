@@ -21,20 +21,28 @@ class ByteTokenizer:
         return list(text.encode("utf-8"))
 
     def decode(self, token_ids: list[int]) -> str:
-        try:
-            return bytes(token_ids).decode("utf-8", errors="replace")
-        except (ValueError, TypeError) as exc:
-            raise ValueError("token IDs must be integers between 0 and 255") from exc
+        if any(type(token_id) is not int or not 0 <= token_id <= 255 for token_id in token_ids):
+            raise ValueError("token IDs must be integers between 0 and 255")
+        return bytes(token_ids).decode("utf-8", errors="replace")
 
 
 class ByteBPETokenizer:
     """Trainable byte-pair tokenizer; no external vocabulary or model is used."""
 
     def __init__(self, tokens: list[bytes], merges: list[tuple[int, int]]) -> None:
-        if len(tokens) < 256 or tokens[:256] != [bytes([i]) for i in range(256)]:
+        base = [bytes([i]) for i in range(256)]
+        if len(tokens) < 256 or tokens[:256] != base:
             raise ValueError("BPE vocabulary must begin with all 256 single-byte tokens")
         if len(tokens) != 256 + len(merges):
             raise ValueError("each merge must add exactly one vocabulary token")
+        for rank, pair in enumerate(merges):
+            new_id = 256 + rank
+            if (not isinstance(pair, tuple) or len(pair) != 2
+                    or any(type(part) is not int for part in pair)
+                    or any(part < 0 or part >= new_id for part in pair)):
+                raise ValueError(f"merge {rank} must reference two earlier token IDs")
+            if not isinstance(tokens[new_id], bytes) or tokens[new_id] != tokens[pair[0]] + tokens[pair[1]]:
+                raise ValueError(f"vocabulary token {new_id} does not match its merge rule")
         self.tokens = tokens
         self.merges = merges
         self.merge_ranks = {pair: rank for rank, pair in enumerate(merges)}
@@ -49,6 +57,8 @@ class ByteBPETokenizer:
             raise ValueError("vocab_size must be at least 256")
         if min_frequency < 2:
             raise ValueError("min_frequency must be at least 2")
+        if not isinstance(texts, list) or any(not isinstance(text, str) for text in texts):
+            raise TypeError("texts must be a list of strings")
         sequences = [list(text.encode("utf-8")) for text in texts if text]
         if not sequences:
             raise ValueError("training texts must contain at least one non-empty document")
@@ -63,7 +73,6 @@ class ByteBPETokenizer:
             best_count = max(counts.values())
             if best_count < min_frequency:
                 break
-            # Stable tie-breaking makes training reproducible across runs.
             pair = min(pair for pair, count in counts.items() if count == best_count)
             left, right = pair
             new_id = len(tokens)
@@ -102,10 +111,10 @@ class ByteBPETokenizer:
         return ids
 
     def decode(self, token_ids: list[int]) -> str:
-        try:
-            data = b"".join(self.tokens[token_id] for token_id in token_ids)
-        except (IndexError, TypeError) as exc:
-            raise ValueError("token ID is outside this tokenizer vocabulary") from exc
+        if any(type(token_id) is not int or not 0 <= token_id < self.vocab_size
+               for token_id in token_ids):
+            raise ValueError("token ID is outside this tokenizer vocabulary")
+        data = b"".join(self.tokens[token_id] for token_id in token_ids)
         return data.decode("utf-8", errors="replace")
 
     def to_dict(self) -> dict:
@@ -117,11 +126,22 @@ class ByteBPETokenizer:
 
     @classmethod
     def from_dict(cls, payload: dict) -> "ByteBPETokenizer":
-        if payload.get("type") != "byte-bpe-v1":
+        if not isinstance(payload, dict) or payload.get("type") != "byte-bpe-v1":
             raise ValueError("unsupported tokenizer format")
-        tokens = [bytes([i]) for i in range(256)]
-        tokens.extend(bytes.fromhex(value) for value in payload["tokens"])
-        merges = [tuple(pair) for pair in payload["merges"]]
+        try:
+            token_hex = payload["tokens"]
+            raw_merges = payload["merges"]
+            if not isinstance(token_hex, list) or not isinstance(raw_merges, list):
+                raise ValueError("tokens and merges must be lists")
+            if any(not isinstance(value, str) for value in token_hex):
+                raise ValueError("token values must be hexadecimal strings")
+            if any(not isinstance(pair, list) or len(pair) != 2 for pair in raw_merges):
+                raise ValueError("each merge must be a two-item list")
+            tokens = [bytes([i]) for i in range(256)]
+            tokens.extend(bytes.fromhex(value) for value in token_hex)
+            merges = [tuple(pair) for pair in raw_merges]
+        except (KeyError, TypeError) as exc:
+            raise ValueError("malformed tokenizer payload") from exc
         return cls(tokens, merges)
 
     def save(self, path: str | Path) -> None:
