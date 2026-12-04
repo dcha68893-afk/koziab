@@ -14,7 +14,8 @@ from necpra_ai.tokenizer import ByteTokenizer
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--text-file", required=True, type=Path)
+    parser.add_argument("--text-file", required=True, type=Path, help="Prepared training text file")
+    parser.add_argument("--validation-file", type=Path, help="Optional separate held-out validation text file")
     parser.add_argument("--steps", type=int, default=500)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
