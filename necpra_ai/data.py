@@ -110,7 +110,7 @@ def prepare_dataset(
     rng.shuffle(documents)
 
     count = len(documents)
-    train_end = max(1, int(count * train_ratio))
+    train_end = min(max(1, int(count * train_ratio)), count - 2)
     validation_end = max(train_end + 1, int(count * (train_ratio + validation_ratio)))
     validation_end = min(validation_end, count - 1)
     train_docs = documents[:train_end]
