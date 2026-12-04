@@ -54,13 +54,21 @@ PyTorch is used for tensor operations and training; it is not an external AI ser
 
 ## First local training run
 
-Place an approved UTF-8 text corpus on your machine, then run:
+Place approved UTF-8 `.txt` files in `data/raw/`. Separate independent documents with a blank line. Keep source and permission records, and follow [the data policy](docs/DATA_POLICY.md). Then prepare the corpus locally:
 
 ```bash
-python scripts/train.py --text-file data/processed/starter.txt --steps 500
+python scripts/prepare_dataset.py --input-dir data/raw --output-dir data/processed
 ```
 
-The corpus must be large enough for the configured context window and must comply with [the data policy](docs/DATA_POLICY.md).
+This creates `train.txt`, `validation.txt`, `test.txt` and `manifest.json`. The split is deterministic and document-level. It normalises Unicode and line endings, removes short blocks and exact duplicates, and records source-file hashes. It does not translate text or remove Kiswahili/Sheng vocabulary.
+
+Train using the prepared training and validation files:
+
+```bash
+python scripts/train.py --text-file data/processed/train.txt --validation-file data/processed/validation.txt --steps 500
+```
+
+Keep the test split untouched for final evaluation. Raw and processed datasets are git-ignored; never commit private or unlicensed material.
 
 ## Run a saved model offline
 

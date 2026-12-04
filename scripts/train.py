@@ -1,4 +1,4 @@
-"""Train the first NECPRA language model using only a local text file."""
+"""Train the first NECPRA language model using local training and validation text."""
 
 from __future__ import annotations
 
@@ -14,7 +14,12 @@ from necpra_ai.tokenizer import ByteTokenizer
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--text-file", required=True, type=Path)
+    parser.add_argument("--text-file", required=True, type=Path, help="Training text file")
+    parser.add_argument(
+        "--validation-file",
+        type=Path,
+        help="Separate held-out validation file; otherwise a contiguous split is used",
+    )
     parser.add_argument("--steps", type=int, default=500)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
@@ -25,26 +30,38 @@ def main() -> None:
     if args.steps < 1 or args.batch_size < 1:
         parser.error("--steps and --batch-size must be positive")
     if not args.text_file.is_file():
-        parser.error(f"text file not found: {args.text_file}")
+        parser.error(f"training text file not found: {args.text_file}")
+    if args.validation_file is not None and not args.validation_file.is_file():
+        parser.error(f"validation text file not found: {args.validation_file}")
 
     torch.manual_seed(args.seed)
-    text = args.text_file.read_text(encoding="utf-8")
-    tokens = torch.tensor(ByteTokenizer().encode(text), dtype=torch.long)
+    tokenizer = ByteTokenizer()
     config = ModelConfig()
-    if len(tokens) < config.block_size + 2:
-        parser.error(f"corpus too short: need at least {config.block_size + 2} bytes")
+    train_data = torch.tensor(
+        tokenizer.encode(args.text_file.read_text(encoding="utf-8")),
+        dtype=torch.long,
+    )
 
-    split = int(len(tokens) * 0.9)
-    train_data, val_data = tokens[:split], tokens[split:]
-    if len(val_data) < config.block_size + 1:
-        parser.error("validation split too small; provide a larger corpus")
+    if args.validation_file is None:
+        split = int(len(train_data) * 0.9)
+        train_data, val_data = train_data[:split], train_data[split:]
+    else:
+        val_data = torch.tensor(
+            tokenizer.encode(args.validation_file.read_text(encoding="utf-8")),
+            dtype=torch.long,
+        )
+
+    minimum = config.block_size + 1
+    if len(train_data) < minimum:
+        parser.error(f"training corpus too short: need at least {minimum} bytes")
+    if len(val_data) < minimum:
+        parser.error(f"validation corpus too short: need at least {minimum} bytes")
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = LanguageModel(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
 
     def batch(source: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        # The exclusive upper bound must allow the final valid starting position.
         starts = torch.randint(0, len(source) - config.block_size, (args.batch_size,))
         x = torch.stack([source[i : i + config.block_size] for i in starts])
         y = torch.stack([source[i + 1 : i + config.block_size + 1] for i in starts])
