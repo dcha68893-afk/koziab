@@ -1,8 +1,4 @@
-"""Validation for consent-first, reviewed conversational training records.
-
-The validator is intentionally strict: unreviewed or unlicensed records never
-enter a training-ready dataset by accident.
-"""
+"""Validation for consent-first, reviewed conversational training records."""
 from __future__ import annotations
 
 import hashlib
@@ -21,8 +17,26 @@ def _clean(value: str) -> str:
     return unicodedata.normalize("NFC", " ".join(value.split()))
 
 
+def _validate_messages(messages, line_number: int) -> None:
+    if not isinstance(messages, list) or len(messages) < 2:
+        raise ValueError(f"line {line_number}: messages must contain at least two turns")
+    previous_role = None
+    for turn_number, message in enumerate(messages, start=1):
+        if not isinstance(message, dict) or set(("role", "content")) - message.keys():
+            raise ValueError(f"line {line_number}: message {turn_number} needs role and content")
+        role, content = message["role"], message["content"]
+        if role not in {"user", "assistant"}:
+            raise ValueError(f"line {line_number}: only user and assistant roles are supported")
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError(f"line {line_number}: message content must be non-empty text")
+        if role == previous_role:
+            raise ValueError(f"line {line_number}: user and assistant turns must alternate")
+        previous_role = role
+    if messages[0]["role"] != "user" or messages[-1]["role"] != "assistant":
+        raise ValueError(f"line {line_number}: conversation must start with user and end with assistant")
+
+
 def validate_records(records: Iterable[dict]) -> dict:
-    """Validate records and return counts; raise ValueError on any unsafe row."""
     ids: set[str] = set()
     fingerprints: set[str] = set()
     languages: Counter[str] = Counter()
@@ -30,10 +44,25 @@ def validate_records(records: Iterable[dict]) -> dict:
     for line_number, row in enumerate(records, start=1):
         if not isinstance(row, dict):
             raise ValueError(f"line {line_number}: each record must be a JSON object")
-        required = {"id", "language", "prompt", "response", "source", "status"}
+        required = {"id", "language", "source", "status"}
         missing = required - row.keys()
         if missing:
             raise ValueError(f"line {line_number}: missing fields: {', '.join(sorted(missing))}")
+        has_pair = "prompt" in row and "response" in row
+        has_messages = "messages" in row
+        if has_pair == has_messages:
+            raise ValueError(f"line {line_number}: provide either prompt/response or messages")
+        if has_pair:
+            if not isinstance(row["prompt"], str) or not row["prompt"].strip():
+                raise ValueError(f"line {line_number}: prompt must be non-empty text")
+            if not isinstance(row["response"], str) or not row["response"].strip():
+                raise ValueError(f"line {line_number}: response must be non-empty text")
+            content_for_hash = _clean(row["prompt"]) + "\0" + _clean(row["response"])
+        else:
+            _validate_messages(row["messages"], line_number)
+            content_for_hash = "\0".join(
+                message["role"] + ":" + _clean(message["content"]) for message in row["messages"]
+            )
         record_id = row["id"]
         if not isinstance(record_id, str) or not record_id.strip():
             raise ValueError(f"line {line_number}: id must be a non-empty string")
@@ -45,11 +74,6 @@ def validate_records(records: Iterable[dict]) -> dict:
             raise ValueError(f"line {line_number}: unsupported language label {language!r}")
         if row["status"] != "approved":
             raise ValueError(f"line {line_number}: record {record_id!r} is not approved")
-        prompt, response = row["prompt"], row["response"]
-        if not isinstance(prompt, str) or not prompt.strip():
-            raise ValueError(f"line {line_number}: prompt must be non-empty text")
-        if not isinstance(response, str) or not response.strip():
-            raise ValueError(f"line {line_number}: response must be non-empty text")
         source = row["source"]
         if not isinstance(source, dict) or REQUIRED_SOURCE_FIELDS - source.keys():
             raise ValueError(f"line {line_number}: source needs kind, reference and permission")
@@ -62,11 +86,9 @@ def validate_records(records: Iterable[dict]) -> dict:
             raise ValueError(f"line {line_number}: consent records need consent_record")
         if not isinstance(source.get("reviewed_by"), str) or not source["reviewed_by"].strip():
             raise ValueError(f"line {line_number}: record must identify its human reviewer")
-        fingerprint = hashlib.sha256(
-            (_clean(prompt).casefold() + "\0" + _clean(response).casefold()).encode("utf-8")
-        ).hexdigest()
+        fingerprint = hashlib.sha256(content_for_hash.casefold().encode("utf-8")).hexdigest()
         if fingerprint in fingerprints:
-            raise ValueError(f"line {line_number}: duplicate prompt/response pair")
+            raise ValueError(f"line {line_number}: duplicate conversation")
         fingerprints.add(fingerprint)
         languages[language] += 1
         count += 1
@@ -76,9 +98,8 @@ def validate_records(records: Iterable[dict]) -> dict:
 
 
 def validate_jsonl(path: str | Path) -> dict:
-    path = Path(path)
     records = []
-    with path.open("r", encoding="utf-8") as handle:
+    with Path(path).open("r", encoding="utf-8") as handle:
         for line_number, line in enumerate(handle, start=1):
             if not line.strip():
                 continue

@@ -13,9 +13,11 @@ Our central product requirement is that **basic AI assistance must work without 
 - Local dataset preparation with deterministic document-level train/validation/test splits and a source manifest.
 - Local training, checkpoint saving, generation and held-out next-token evaluation.
 - A starter synthetic English, Kiswahili, Sheng and mixed-language seed set.
-- A reviewed conversational JSONL data standard, validation command and language-by-language tokenizer benchmark.
+- A reviewed single-turn and multi-turn conversational JSONL standard, validation command and language-by-language tokenizer benchmark.
+- Response-only supervised fine-tuning from a NECPRA base checkpoint.
+- A local task-evaluation harness for comparing generated answers with a held-out reference set.
 
-**Important:** the repository is still a research foundation. The model architecture and scripts exist, but no useful trained NECPRA weights, instruction-tuned assistant, Android runtime package or measured phone performance are being claimed. The small synthetic seed is not sufficient to create a capable assistant.
+**Important:** the repository is still a research foundation. The model architecture and scripts exist, but no useful trained NECPRA weights, trained instruction-tuned assistant, Android runtime package or measured phone performance are being claimed. The fine-tuning code is implemented, but it has not yet been run on a sufficiently large reviewed dataset. The small synthetic seed is not sufficient to create a capable assistant.
 
 ## Offline-first principles
 
@@ -84,7 +86,7 @@ Use the rights-cleared JSONL format in [the conversational dataset standard](doc
 python scripts/validate_conversation_corpus.py --input-file data/curated/conversations.jsonl --report reports/corpus-validation.json
 ```
 
-Validation checks required fields, language labels, human review, rights metadata, consent references and duplicates. It does not replace a human review of source rights, privacy or answer correctness. The current model trainer is still next-token training; a dedicated instruction/dialogue trainer remains future work.
+Validation checks required fields, language labels, human review, rights metadata, consent references and duplicates. It does not replace a human review of source rights, privacy or answer correctness. The base model trainer uses next-token prediction. The repository also includes a separate supervised fine-tuning trainer that masks user prompts and learns from assistant responses, including alternating multi-turn conversations.
 
 ## Train a first local model
 
@@ -95,6 +97,17 @@ python scripts/generate.py --checkpoint checkpoints/baseline.pt --prompt "Habari
 ```
 
 The trainer starts from random weights. Perplexity is tokenizer-specific and measures next-token prediction, not whether the assistant understands questions or gives correct answers. Follow [the training runbook](docs/TRAINING_RUNBOOK.md) and record hardware, data manifest, tokenizer, seed, validation results and limitations.
+
+## Supervised instruction fine-tuning
+
+After training a base checkpoint, use the approved conversation JSONL format to fine-tune locally:
+
+```bash
+python scripts/train_sft.py --base-checkpoint checkpoints/baseline.pt --train-file data/curated/train.jsonl --validation-file data/curated/validation.jsonl --steps 1000 --output checkpoints/necpra-instruct.pt
+python scripts/evaluate_tasks.py --checkpoint checkpoints/necpra-instruct.pt --test-file data/evaluation/assistant-tests.jsonl
+```
+
+The trainer calculates loss only on assistant messages and saves the best observed validation checkpoint. The task evaluator reports normalised exact match, which is only a narrow automatic metric and must be supplemented with human semantic review. See [the instruction training guide](docs/INSTRUCTION_TRAINING.md).
 
 ## Current status
 

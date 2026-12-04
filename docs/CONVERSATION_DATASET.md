@@ -1,57 +1,67 @@
 # NECPRA conversational dataset standard
 
-This is the review gate for future instruction-following and dialogue training.
-It does not claim that instruction tuning is already implemented.
+Use UTF-8 JSON Lines: one approved conversation object per line.
 
-## Record format
+## Single-turn format
 
-Use UTF-8 JSON Lines: one JSON object per line.
+    {
+      "id": "unique-example-id",
+      "language": "sw",
+      "prompt": "Nisaidie kurekodi mauzo.",
+      "response": "Fungua Duka na uweke bidhaa pamoja na kiasi.",
+      "source": {
+        "kind": "original-authored",
+        "reference": "NECPRA authored example",
+        "permission": "original",
+        "reviewed_by": "human-reviewer"
+      },
+      "status": "approved"
+    }
 
-```json
-{
-  "id": "unique-example-id",
-  "language": "en",
-  "prompt": "How do I record a cash sale?",
-  "response": "Open Duka, choose Record Sale, then enter the amount.",
-  "source": {
-    "kind": "original-authored",
-    "reference": "NECPRA authored example",
-    "permission": "original",
-    "reviewed_by": "human-reviewer"
-  },
-  "status": "approved"
-}
-```
+## Multi-turn format
 
-Allowed language labels are `en`, `sw`, `sheng`, and `mixed`. Permission
-must be `original`, `public-domain`, `cc0`, `cc-by`, or `consent`.
-Consent-based records must include a `consent_record` reference. Every record
-must have a human reviewer and `status: approved`.
+    {
+      "id": "unique-conversation-id",
+      "language": "mixed",
+      "messages": [
+        {"role": "user", "content": "Nimeuza nyanya za mia mbili."},
+        {"role": "assistant", "content": "Unataka nirekodi mauzo ya KSh 200 ya nyanya?"},
+        {"role": "user", "content": "Eeh, hiyo hiyo."},
+        {"role": "assistant", "content": "Sawa. Mauzo ya KSh 200 ya nyanya yameandaliwa."}
+      ],
+      "source": {
+        "kind": "original-authored",
+        "reference": "NECPRA authored example",
+        "permission": "original",
+        "reviewed_by": "human-reviewer"
+      },
+      "status": "approved"
+    }
+
+Messages must alternate between user and assistant, start with user and end with assistant. The initial trainer accepts only these two roles.
+
+## Allowed metadata
+
+Language labels: `en`, `sw`, `sheng`, `mixed`.
+
+Permission labels: `original`, `public-domain`, `cc0`, `cc-by`, `consent`. Consent-based records must include a `consent_record` reference. Every record must have a human reviewer and `status: approved`.
 
 ## Required practice
 
 - Use original examples, public-domain material, compatible licences, or explicit informed consent.
-- Never use private NECPRA messages, financial records, contacts, credentials, or production exports as training data.
-- Keep names, phone numbers, account identifiers and other personal details out; anonymise only where lawful and appropriate.
-- Label English, Kiswahili, Sheng and code-switching honestly. Do not label a machine translation as native speech.
+- Never use private NECPRA messages, financial records, contacts, credentials or production exports as training data.
+- Keep names, phone numbers, account identifiers and other personal details out.
+- Label English, Kiswahili, Sheng and code-switching honestly.
 - Include paraphrases, spelling variation, polite and direct requests, incomplete speech, corrections and multi-turn context only after human review.
-- Keep a separate held-out evaluation set. Do not train on it or use it to tune the tokenizer.
+- Keep separate held-out evaluation data. Do not train on it or use it to fit the tokenizer.
 - Preserve source records and dataset version hashes outside public Git if they contain confidential licensing evidence.
 
 ## Validation command
 
-```bash
-python scripts/validate_conversation_corpus.py --input-file data/curated/conversations.jsonl --report reports/corpus-validation.json
-```
+    python scripts/validate_conversation_corpus.py --input-file data/curated/conversations.jsonl --report reports/corpus-validation.json
 
-The validator rejects pending records, missing rights evidence, duplicate examples,
-unsupported language labels and unreviewed entries. Passing validation confirms
-metadata completeness, not factual quality or legal advice; a human must still
-check source rights and response correctness.
+The validator rejects pending records, missing rights evidence, unsupported language labels, malformed turn order, duplicate conversations and missing consent/reviewer evidence. Passing validation confirms metadata completeness, not answer quality or legal status; a human must still check source rights and correctness.
 
-## Current limitation
+## Training boundary
 
-The current transformer is a next-token language model. This JSONL format is a
-curation standard, not an instruction-tuning trainer. A dialogue/instruction
-training objective, multi-turn packing, and task-specific evaluations remain
-separate engineering milestones.
+The SFT trainer masks user turns and learns from assistant responses. It supports single-turn and multi-turn records, but this initial implementation is not a tool-use trainer and does not establish that the model understands app state or can safely execute transactions.
