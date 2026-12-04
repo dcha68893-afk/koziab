@@ -1,70 +1,64 @@
 # NECPRA AI development roadmap
 
-This roadmap is milestone-driven. Each stage must have working code, tests, documented data provenance and an evaluation result before the next stage is treated as complete.
+Every milestone needs working code, tests, data provenance and evaluation evidence.
 
-## Milestone 0 — Project foundation
-- Establish repository structure, development environment and engineering standards.
-- Define model ownership, data governance and evaluation principles.
-- Add a minimal, testable language-model implementation.
-
-**Exit evidence:** tests pass; setup is reproducible; architecture and data rules are documented.
+## Milestone 0 — Foundation
+- Establish repository, environment, architecture and data rules.
+- Add a small transformer, tokenizer, local training and local generation.
+- Verify the core pipeline with automated tests.
 
 ## Milestone 1 — First model trained from random weights
-- Implement and test a tokenizer. The starter byte tokenizer is a transparent baseline, not the final multilingual tokenizer.
-- Build a decoder-only transformer with causal self-attention.
-- Prepare a small, legally usable text corpus with provenance records.
-- Split training and validation data before training.
-- Train from random initialisation using next-token prediction.
-- Save checkpoints and generate sample text.
-- Record training loss, validation loss, tokens processed, compute used and known limitations.
-
-**Exit evidence:** a reproducible run produces model weights from random initialisation and a held-out evaluation report.
+- Prepare a lawful, documented starter corpus.
+- Train the byte-token baseline from random initialisation.
+- Save a checkpoint and generate text locally.
+- Record validation loss, tokens processed, compute and limitations.
 
 ## Milestone 2 — Data and tokenizer quality
-- Build corpus ingestion, normalisation, deduplication and quality checks.
+- Build corpus ingestion, normalisation, deduplication and filtering.
 - Expand English, Kiswahili and Kenyan code-switching coverage.
-- Evaluate a learned subword tokenizer against the byte baseline.
-- Track source, licence, consent, language and filtering decisions for every dataset.
+- Develop and evaluate a learned subword tokenizer.
+- Track source, licence, consent, language and filtering decisions.
 
-## Milestone 3 — Language modelling capability
-- Scale model size only when compute and data justify it.
-- Improve training stability, batching, checkpoint recovery and experiment tracking.
-- Evaluate perplexity and generation on held-out, domain-balanced samples.
-- Build careful prompt/completion and instruction datasets.
+## Milestone 3 — Stronger language model
+- Scale only when data and compute justify it.
+- Improve training stability, checkpoint recovery and experiment tracking.
+- Evaluate on held-out, domain-balanced tests.
+- Develop carefully curated instruction data.
 
-## Milestone 4 — Conversational assistant
+## Milestone 4 — Conversational intelligence
 - Train instruction-following behaviour using project-curated examples.
-- Add dialogue formatting, conversation context and turn management.
-- Measure instruction adherence, factuality, refusal quality and uncertainty.
-- Keep retrieval-backed factual answers distinguishable from model-generated text.
+- Add dialogue context and turn management.
+- Evaluate instruction adherence, factuality, uncertainty and refusal behaviour.
 
 ## Milestone 5 — Knowledge, memory and reasoning
-- Add a searchable, versioned knowledge store for approved NECPRA documentation.
-- Add user-controlled memory with consent, inspection and deletion workflows.
-- Build tool-use contracts with authentication, permission checks and action confirmation.
-- Evaluate arithmetic, structured reasoning and task completion with verifiable tests.
+- Add a versioned local knowledge store and on-device retrieval.
+- Add user-controlled memory with inspection and deletion.
+- Build verified tool interfaces for app actions.
+- Evaluate arithmetic, structured reasoning and task completion.
 
-## Milestone 6 — Speech and Kenyan language support
-- Evaluate speech recognition and speech generation as separate components.
+## Milestone 6 — Kenyan language and voice
 - Support English, Kiswahili, Sheng and natural code-switching.
-- Test noisy audio, accents, grammar variation, paraphrases and ambiguous requests.
-- Never execute a consequential action solely on a low-confidence transcription.
+- Evaluate speech recognition and speech generation as separate components.
+- Test accents, noisy audio, grammar variation and paraphrases.
+- Require confidence checks before interpreting consequential voice commands.
 
-## Milestone 7 — NECPRA integration and offline deployment
-- Integrate Duka, Wallet, Chama, Friends, Groups, Messenger, Status and Settings through narrow, authenticated tools.
-- Separate model suggestions from trusted application data and action execution.
-- Optimise inference through profiling, quantisation and device-specific testing.
-- Provide graceful offline behaviour and clear boundaries when local knowledge is unavailable.
+## Milestone 7 — Offline NECPRA deployment
+- Integrate Duka, Wallet, Chama, Friends, Groups, Messenger, Status and Settings through authenticated local interfaces.
+- Profile memory, model size, latency and tokens/second on target Android devices.
+- Evaluate quantisation and a mobile inference runtime.
+- Package model assets for offline use and test airplane mode, restart and low-storage conditions.
+- Keep updates and sync optional; preserve the last known-good local model.
 
-## Milestone 8 — Continuous research and release
+## Milestone 8 — Research and releases
 - Maintain regression datasets and release gates.
-- Version datasets, tokenizer, model configuration, weights and evaluation reports together.
-- Monitor quality, latency, memory, safety and user feedback.
-- Reproduce previous releases before replacing them.
+- Version data, tokenizer, model, configuration and evaluation reports together.
+- Monitor quality, latency, memory and safety.
+- Reproduce releases before replacing them.
 
 ## Immediate next work
-1. Set up Python and PyTorch on the development machine.
-2. Run the test suite.
-3. Create a small, clean starter text corpus with documented rights and language coverage.
-4. Run a tiny CPU training experiment to verify the complete pipeline.
-5. Record the baseline before increasing model size or collecting more data.
+1. Install Python and PyTorch in the development environment.
+2. Run the automated tests.
+3. Prepare a small approved local corpus with documented rights and language coverage.
+4. Run a tiny CPU training experiment.
+5. Generate text from the saved checkpoint with networking disabled.
+6. Record the baseline before increasing model size.

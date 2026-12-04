@@ -1,4 +1,5 @@
 import torch
+import pytest
 
 from necpra_ai.config import ModelConfig
 from necpra_ai.model import LanguageModel
@@ -23,12 +24,22 @@ def test_model_logits_and_loss_shapes():
     assert loss is not None and torch.isfinite(loss)
 
 
-def test_generation_preserves_prompt():
+def test_generation_preserves_prompt_and_restores_training_mode():
     config = ModelConfig(
         vocab_size=256, block_size=8, n_embd=16, n_head=2, n_layer=1, dropout=0.0
     )
     model = LanguageModel(config)
+    model.train()
     prompt = torch.tensor([[72, 105]])
-    generated = model.generate(prompt.clone(), max_new_tokens=3)
+    generated = model.generate(prompt.clone(), max_new_tokens=3, top_k=8)
     assert generated.shape == (1, 5)
     assert torch.equal(generated[:, :2], prompt)
+    assert model.training
+
+
+def test_generation_rejects_invalid_temperature():
+    config = ModelConfig(
+        vocab_size=256, block_size=8, n_embd=16, n_head=2, n_layer=1, dropout=0.0
+    )
+    with pytest.raises(ValueError):
+        LanguageModel(config).generate(torch.tensor([[1]]), 1, temperature=0)

@@ -67,7 +67,7 @@ class TransformerBlock(nn.Module):
 
 
 class LanguageModel(nn.Module):
-    """Predicts the next byte token; all weights start from random initialisation."""
+    """Predicts the next byte token; weights are randomly initialised."""
 
     def __init__(self, config: ModelConfig) -> None:
         super().__init__()
@@ -81,7 +81,7 @@ class LanguageModel(nn.Module):
     def forward(
         self, input_ids: torch.Tensor, targets: torch.Tensor | None = None
     ) -> tuple[torch.Tensor, torch.Tensor | None]:
-        batch, length = input_ids.shape
+        _, length = input_ids.shape
         if length > self.config.block_size:
             raise ValueError("input sequence exceeds configured block_size")
         positions = torch.arange(length, device=input_ids.device)
@@ -93,13 +93,36 @@ class LanguageModel(nn.Module):
         return logits, loss
 
     @torch.no_grad()
-    def generate(self, input_ids: torch.Tensor, max_new_tokens: int) -> torch.Tensor:
+    def generate(
+        self,
+        input_ids: torch.Tensor,
+        max_new_tokens: int,
+        temperature: float = 1.0,
+        top_k: int | None = None,
+    ) -> torch.Tensor:
+        """Generate token IDs locally; this method makes no network requests."""
+        if max_new_tokens < 0:
+            raise ValueError("max_new_tokens cannot be negative")
+        if temperature <= 0:
+            raise ValueError("temperature must be greater than zero")
+        if input_ids.ndim != 2 or input_ids.shape[1] == 0:
+            raise ValueError("input_ids must have shape [batch, non-empty sequence]")
+        if top_k is not None and top_k < 1:
+            raise ValueError("top_k must be at least 1")
+
+        was_training = self.training
         self.eval()
-        for _ in range(max_new_tokens):
-            context = input_ids[:, -self.config.block_size :]
-            logits, _ = self(context)
-            next_token = torch.multinomial(
-                F.softmax(logits[:, -1, :], dim=-1), num_samples=1
-            )
-            input_ids = torch.cat((input_ids, next_token), dim=1)
+        try:
+            for _ in range(max_new_tokens):
+                context = input_ids[:, -self.config.block_size :]
+                logits, _ = self(context)
+                next_logits = logits[:, -1, :] / temperature
+                if top_k is not None:
+                    k = min(top_k, next_logits.size(-1))
+                    threshold = torch.topk(next_logits, k).values[:, -1, None]
+                    next_logits = next_logits.masked_fill(next_logits < threshold, float("-inf"))
+                next_token = torch.multinomial(F.softmax(next_logits, dim=-1), num_samples=1)
+                input_ids = torch.cat((input_ids, next_token), dim=1)
+        finally:
+            self.train(was_training)
         return input_ids

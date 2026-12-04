@@ -1,47 +1,43 @@
 # NECPRA AI
 
-**An independently developed AI system by NECPRA.**
+**An independently developed, offline-first AI system by NECPRA.**
 
-NECPRA AI is a long-term project to build and own a multilingual conversational intelligence system, beginning with a small language model trained from randomly initialised weights and growing through measured research milestones.
+NECPRA AI is a long-term project to build and own a multilingual conversational intelligence system, beginning with a small language model trained from randomly initialised weights.
 
-The project is designed around ownership: our datasets and data-processing pipeline, tokenizer, model architecture, training code, model weights, evaluation suite, inference runtime, memory and retrieval systems, and NECPRA integrations. We may use established open-source engineering tools, but the core model is intended to be trained by this project rather than relying on a hosted AI API at runtime.
+Our central product requirement is that **basic AI assistance must work without an internet connection**. The model, tokenizer, inference runtime and approved local knowledge should be available on the device. Internet may be used for optional updates or synchronisation, never as a hidden requirement for ordinary local inference.
 
 ## First milestone
 
 Build a reproducible small decoder-only language model that:
-1. learns a project-owned tokenizer;
-2. trains from randomly initialised weights on a carefully curated starter corpus;
-3. predicts the next token and can generate text;
-4. saves and reloads checkpoints;
-5. is evaluated on held-out data with documented metrics.
+1. uses a project-owned tokenizer baseline;
+2. trains from randomly initialised weights on an approved local corpus;
+3. predicts the next token and generates text;
+4. saves and reloads local checkpoints;
+5. runs inference locally without making network requests;
+6. is evaluated on held-out data with documented metrics.
 
-This is the foundation, not a claim that a chatbot or production assistant already exists.
+This is a research foundation, not a claim that a production chatbot already exists.
 
-## Development principles
+## Offline-first principles
 
-- **Build and understand:** implement the core pipeline in small, testable stages.
-- **Own the model:** distinguish training from scratch from fine-tuning or wrapping an existing model.
-- **Data responsibility:** use lawful, licensed, consented data; remove secrets and personal data; document provenance.
-- **Measure quality:** maintain held-out tests and compare every meaningful change.
-- **Honest capability:** expose uncertainty and never present generated output as verified fact.
-- **Offline direction:** design toward local inference, while measuring actual device and memory limits.
-- **Security:** never commit credentials, private user data, or production database exports.
+- **Local inference by default:** no hosted AI API or hidden cloud fallback.
+- **Local training:** once dependencies and data are available, training runs from local files.
+- **Local knowledge:** approved documents and app data can be indexed on-device.
+- **Optional connectivity:** sync and model updates are separate from core inference.
+- **Honest boundaries:** offline models cannot know new events or remote account changes until synced.
+- **Security:** never commit credentials, private user data or production database exports.
 
 ## Repository map
 
-- `docs/` — architecture, roadmap, data policy, experiment records.
+- `docs/` — architecture, roadmap, data policy and offline plan.
 - `configs/` — reproducible model and training configuration.
-- `necpra_ai/` — Python package: tokenizer, model, training, generation and evaluation.
-- `tests/` — automated tests for core components.
-- `scripts/` — repeatable developer commands.
+- `necpra_ai/` — tokenizer, model, training and inference foundations.
+- `tests/` — automated tests.
+- `scripts/` — repeatable local developer commands.
 - `data/` — local-only datasets; raw data is git-ignored.
 - `checkpoints/` — local-only model checkpoints; git-ignored.
 
-## Start here
-
-Read [the project roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md), and [data policy](docs/DATA_POLICY.md).
-
-### Development setup
+## Development setup
 
 Python 3.11 or newer is recommended.
 
@@ -54,8 +50,28 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The first implementation uses PyTorch for tensor operations and model training. PyTorch is an engineering framework, not an external AI service.
+PyTorch is used for tensor operations and training; it is not an external AI service.
+
+## First local training run
+
+Place an approved UTF-8 text corpus on your machine, then run:
+
+```bash
+python scripts/train.py --text-file data/processed/starter.txt --steps 500
+```
+
+The corpus must be large enough for the configured context window and must comply with [the data policy](docs/DATA_POLICY.md).
+
+## Run a saved model offline
+
+```bash
+python scripts/generate.py --checkpoint checkpoints/first-run.pt --prompt "Habari, NECPRA"
+```
+
+This local inference command reads the checkpoint and runs on CPU or an available CUDA GPU. It does not call a hosted model.
+
+Read [the offline-first plan](docs/OFFLINE_FIRST.md), [roadmap](docs/ROADMAP.md), and [architecture](docs/ARCHITECTURE.md).
 
 ## Current status
 
-**Foundation setup.** The repository is being established. No trained NECPRA model weights or production conversational assistant are included yet.
+**Early research foundation.** The transformer and local generation path are prototypes. No trained NECPRA model weights or Android-ready model are included yet.

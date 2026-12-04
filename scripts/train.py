@@ -1,9 +1,4 @@
-"""Small CPU/GPU training entry point for a plain-text corpus.
-
-Usage:
-  python scripts/train.py --text-file path/to/approved_corpus.txt
-The corpus must be approved for model training; see docs/DATA_POLICY.md.
-"""
+"""Train the first NECPRA language model using only a local text file."""
 
 from __future__ import annotations
 
@@ -38,6 +33,7 @@ def main() -> None:
     config = ModelConfig()
     if len(tokens) < config.block_size + 2:
         parser.error(f"corpus too short: need at least {config.block_size + 2} bytes")
+
     split = int(len(tokens) * 0.9)
     train_data, val_data = tokens[:split], tokens[split:]
     if len(val_data) < config.block_size + 1:
@@ -48,7 +44,8 @@ def main() -> None:
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
 
     def batch(source: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        starts = torch.randint(0, len(source) - config.block_size - 1, (args.batch_size,))
+        # The exclusive upper bound must allow the final valid starting position.
+        starts = torch.randint(0, len(source) - config.block_size, (args.batch_size,))
         x = torch.stack([source[i : i + config.block_size] for i in starts])
         y = torch.stack([source[i + 1 : i + config.block_size + 1] for i in starts])
         return x.to(device), y.to(device)

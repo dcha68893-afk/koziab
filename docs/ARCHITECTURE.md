@@ -1,51 +1,52 @@
 # Initial technical architecture
 
 ## Design goal
-Build a project-owned autoregressive language model and progressively add the systems required for a reliable conversational assistant. The initial implementation is intentionally small enough to inspect and test.
+Build a project-owned autoregressive language model with local-first inference. The first implementation is deliberately small and inspectable.
 
 ## Initial flow
 
 ```text
-Approved text corpus
-      |
-      v
-Data validation and split
-      |
-      v
-Byte tokenizer (baseline)
-      |
-      v
-Token sequences -> next-token batches
-      |
-      v
+Approved local corpus
+       |
+       v
+Validation and train/validation split
+       |
+       v
+UTF-8 byte tokenizer (baseline)
+       |
+       v
+Next-token training batches
+       |
+       v
 Decoder-only causal transformer
-      |
-      +----> training loss / validation loss
-      |
-      v
-Checkpoint (weights + model configuration)
-      |
-      v
-Autoregressive text generation
+       |
+       +----> training and validation metrics
+       |
+       v
+Local checkpoint (weights + config)
+       |
+       v
+Offline inference on CPU / supported GPU
 ```
 
 ## Core boundaries
 
-- **Data layer:** accepts only approved text sources and records provenance outside model code.
-- **Tokenizer:** maps UTF-8 bytes to token IDs. IDs 0–255 represent byte values; this baseline is lossless but not compact.
-- **Model:** predicts the next token using causal self-attention. Future tokens must never influence earlier positions.
-- **Training:** optimises cross-entropy on shifted token sequences and evaluates on held-out text.
-- **Checkpointing:** stores model weights and configuration so a run can be resumed or reproduced.
-- **Evaluation:** keeps validation separate from training and reports measurable results.
+- **Data:** approved sources with recorded provenance; raw files stay local.
+- **Tokenizer:** maps UTF-8 bytes to IDs 0–255. This is lossless but not compact or an ideal final multilingual tokenizer.
+- **Model:** causal self-attention prevents future tokens influencing earlier positions.
+- **Training:** next-token cross-entropy on local data with a held-out validation split.
+- **Checkpoint:** model weights and configuration are saved locally.
+- **Inference:** loads the checkpoint and generates locally; it has no network client.
+- **Application data:** balances, stock and messages come from trusted local application storage, never model guesses.
+
+## Offline capability boundary
+A local model can use learned knowledge and local files. It cannot know new events or remote account changes without a sync. Optional sync and updates must not be prerequisites for basic local generation.
 
 ## Model ownership
-The initial transformer weights are randomly initialised. PyTorch supplies tensor operations and automatic differentiation; it does not provide the model weights or an AI API. The project owns its model implementation, configuration and resulting checkpoints.
-
-## Planned components
-Later modules may include a learned subword tokenizer, corpus pipeline, instruction tuning, retrieval, memory, speech, tool routing, safety checks and mobile inference. They should remain separate modules with explicit interfaces.
+Weights start from random initialisation. PyTorch provides tensor operations and automatic differentiation, not pretrained weights or a hosted AI service. The project owns its model code, configuration and trained checkpoints.
 
 ## Non-goals of the first milestone
 - No claim of human-level reasoning or broad factual knowledge.
-- No use of a hosted AI API as a hidden fallback.
+- No hosted AI API fallback.
 - No production user data in the training corpus.
-- No automatic NECPRA money movement or account changes from model output.
+- No autonomous financial or account-changing actions from generated text.
