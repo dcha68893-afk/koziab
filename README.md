@@ -68,7 +68,7 @@ Train using the prepared training and validation files:
 python scripts/train.py --text-file data/processed/train.txt --validation-file data/processed/validation.txt --steps 500
 ```
 
-Keep the test split untouched for final evaluation. Raw and processed datasets are git-ignored; never commit private or unlicensed material.
+Keep the test split untouched for final evaluation. After training, score the checkpoint against that test split with:\n\n```bash\npython scripts/evaluate.py --checkpoint checkpoints/first-run.pt --test-file data/processed/test.txt\n```\n\nThe evaluator reports token-weighted byte-level loss and perplexity. These are useful for comparing experiments on the same held-out data, but they do not prove that answers are correct or that the model can hold a conversation. Do not train or tune against the test split. Raw and processed datasets are git-ignored; never commit private or unlicensed material.
 
 ## Run a saved model offline
 
