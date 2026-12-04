@@ -34,7 +34,7 @@ def _normalise_document(value: str) -> str:
     return "\n".join(line for line in lines if line).strip()
 
 
-def _read_documents(source_dir: Path, min_characters: int) -> tuple[list[str], list[dict[str, str]], int, int]:
+def _read_documents(source_dir: Path, min_characters: int) -> tuple[list[str], list[dict[str, str]], int, int, int]:
     files = sorted(path for path in source_dir.rglob("*.txt") if path.is_file())
     if not files:
         raise ValueError(f"No .txt source files found in {source_dir}")
@@ -71,7 +71,7 @@ def _read_documents(source_dir: Path, min_characters: int) -> tuple[list[str], l
         raise ValueError(
             "At least three unique non-empty documents are required for train/validation/test splits"
         )
-    return documents, source_records, total, rejected + duplicates
+    return documents, source_records, total, rejected, duplicates
 
 
 def prepare_dataset(
