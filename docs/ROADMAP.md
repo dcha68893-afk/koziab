@@ -4,7 +4,7 @@ Every milestone needs working code, tests, data provenance and evaluation eviden
 
 ## Milestone 0 — Foundation
 - Establish repository, environment, architecture and data rules.
-- Add a small transformer, tokenizer, local training and local generation.
+- Add a small transformer, byte tokenizer, local training and local generation.
 - Verify the core pipeline with automated tests.
 
 ## Milestone 1 — First model trained from random weights
@@ -16,7 +16,8 @@ Every milestone needs working code, tests, data provenance and evaluation eviden
 ## Milestone 2 — Data and tokenizer quality
 - Build corpus ingestion, normalisation, deduplication and filtering.
 - Expand English, Kiswahili and Kenyan code-switching coverage.
-- Develop and evaluate a learned subword tokenizer.
+- Implement a project-owned byte-level BPE tokenizer with byte fallback.
+- Measure vocabulary size, compression ratio and language-specific token fragmentation.
 - Track source, licence, consent, language and filtering decisions.
 
 ## Milestone 3 — Stronger language model
@@ -56,9 +57,8 @@ Every milestone needs working code, tests, data provenance and evaluation eviden
 - Reproduce releases before replacing them.
 
 ## Immediate next work
-1. Install Python and PyTorch in the development environment.
-2. Run the automated tests.
-3. Prepare a small approved local corpus with documented rights and language coverage.
-4. Run a tiny CPU training experiment.
-5. Generate text from the saved checkpoint with networking disabled.
-6. Record the baseline before increasing model size.
+1. Run the automated tests on a machine with the declared Python/PyTorch dependencies.
+2. Prepare a larger approved corpus with documented rights and language coverage.
+3. Measure BPE compression and fragmentation by language against the byte baseline.
+4. Run a small CPU training experiment and evaluate on untouched test data.
+5. Record the baseline before increasing model size.
