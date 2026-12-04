@@ -9,6 +9,13 @@ def test_byte_tokenizer_round_trip():
     assert tokenizer.decode(tokenizer.encode(text)) == text
 
 
+def test_byte_tokenizer_rejects_invalid_ids():
+    with pytest.raises(ValueError):
+        ByteTokenizer().decode([-1])
+    with pytest.raises(ValueError):
+        ByteTokenizer().decode([True])
+
+
 def test_bpe_round_trip_for_kiswahili_sheng_and_unicode():
     texts = [
         "Habari za asubuhi. Uko aje?",
@@ -37,3 +44,20 @@ def test_bpe_save_load_preserves_encoding(tmp_path):
 def test_bpe_rejects_invalid_training_settings():
     with pytest.raises(ValueError):
         ByteBPETokenizer.train(["hello"], vocab_size=255)
+
+
+def test_bpe_rejects_negative_and_boolean_token_ids():
+    tokenizer = ByteBPETokenizer.train(["hello", "hello"], vocab_size=260)
+    with pytest.raises(ValueError):
+        tokenizer.decode([-1])
+    with pytest.raises(ValueError):
+        tokenizer.decode([True])
+
+
+def test_bpe_rejects_inconsistent_merge_payload():
+    with pytest.raises(ValueError):
+        ByteBPETokenizer.from_dict({
+            "type": "byte-bpe-v1",
+            "tokens": ["00"],
+            "merges": [[0, 1]],
+        })

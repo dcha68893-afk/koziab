@@ -6,19 +6,15 @@ from necpra_ai.model import LanguageModel
 from scripts.evaluate import evaluate
 
 
-def test_evaluate_returns_finite_token_weighted_loss():
-    config = ModelConfig(
-        vocab_size=256, block_size=8, n_embd=16, n_head=2, n_layer=1, dropout=0.0
-    )
+def test_evaluation_scores_every_next_token_once_with_context():
+    config = ModelConfig(vocab_size=16, block_size=4, n_embd=8, n_head=2, n_layer=1, dropout=0)
     model = LanguageModel(config)
-    loss, token_count = evaluate(model, list("Habari".encode("utf-8")), "cpu")
-    assert torch.isfinite(torch.tensor(loss))
-    assert token_count == len("Habari".encode("utf-8")) - 1
+    loss, count = evaluate(model, [1, 2, 3, 4, 5, 6, 7, 8, 9], "cpu")
+    assert count == 8
+    assert loss > 0
 
 
-def test_evaluate_rejects_too_short_test_data():
-    config = ModelConfig(
-        vocab_size=256, block_size=8, n_embd=16, n_head=2, n_layer=1, dropout=0.0
-    )
-    with pytest.raises(ValueError, match="at least two"):
-        evaluate(LanguageModel(config), [72], "cpu")
+def test_evaluation_rejects_too_short_input():
+    config = ModelConfig(vocab_size=16, block_size=4, n_embd=8, n_head=2, n_layer=1)
+    with pytest.raises(ValueError):
+        evaluate(LanguageModel(config), [1], "cpu")

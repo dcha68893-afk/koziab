@@ -14,7 +14,7 @@ from necpra_ai.tokenizer import ByteBPETokenizer, ByteTokenizer
 
 
 def evaluate(model: LanguageModel, token_ids: list[int], device: str) -> tuple[float, int]:
-    """Return token-weighted next-token loss and the number of evaluated targets."""
+    """Return token-weighted loss; each target uses all available preceding context."""
     block_size = model.config.block_size
     if len(token_ids) < 2:
         raise ValueError("test corpus must contain at least two tokens")
@@ -23,19 +23,14 @@ def evaluate(model: LanguageModel, token_ids: list[int], device: str) -> tuple[f
     total_tokens = 0
     model.eval()
     with torch.no_grad():
-        for start in range(0, len(values) - 1, block_size):
-            inputs = values[start : start + block_size]
-            targets = values[start + 1 : start + block_size + 1]
-            if inputs.numel() == 0 or targets.numel() == 0:
-                continue
-            length = min(inputs.numel(), targets.numel())
-            inputs = inputs[:length].unsqueeze(0).to(device)
-            targets = targets[:length].unsqueeze(0).to(device)
-            logits, _ = model(inputs)
-            loss_sum = F.cross_entropy(logits.reshape(-1, logits.size(-1)),
-                                       targets.reshape(-1), reduction="sum")
-            total_loss += float(loss_sum.item())
-            total_tokens += length
+        for target_index in range(1, len(values)):
+            context_start = max(0, target_index - block_size)
+            context = values[context_start:target_index].unsqueeze(0).to(device)
+            target = values[target_index : target_index + 1].to(device)
+            logits, _ = model(context)
+            loss = F.cross_entropy(logits[:, -1, :], target)
+            total_loss += float(loss.item())
+            total_tokens += 1
     if total_tokens == 0:
         raise ValueError("test corpus did not contain any next-token targets")
     return total_loss / total_tokens, total_tokens
