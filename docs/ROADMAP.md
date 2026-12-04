@@ -11,6 +11,9 @@ A milestone is complete only when its code, data, tests and evidence are complet
 - [x] Language-by-language tokenizer benchmark tooling.
 - [x] Response-only single-turn and multi-turn supervised fine-tuning implementation.
 - [x] Local task-level exact-match evaluation harness.
+- [x] Offline BM25 retrieval over approved local TXT/Markdown content.
+- [x] Explicitly confirmed local memory add/list/update/delete prototype.
+- [x] Permission-checked local tool registry with confirmation gates.
 
 ## Remaining work — evidence and product readiness
 
@@ -24,9 +27,9 @@ A milestone is complete only when its code, data, tests and evidence are complet
 ### Conversational capability
 - [ ] Build labelled intent, paraphrase, correction, ambiguity and colloquial-language test suites.
 - [ ] Measure semantic correctness, groundedness, uncertainty and refusal, not only exact string match.
-- [ ] Add local retrieval with source-grounded answers.
-- [ ] Add user-controlled memory with inspection, correction and deletion.
-- [ ] Add typed app tools with permissions, validation and confirmation for consequential actions.
+- [ ] Benchmark lexical retrieval against real NECPRA help queries; add semantic retrieval only if it materially improves measured results.
+- [ ] Integrate the memory prototype with encrypted Android storage and the app's privacy controls.
+- [ ] Implement typed, schema-validated NECPRA app handlers with authoritative database reads, permission checks and confirmation for consequential actions.
 
 ### Kenyan speech
 - [ ] Integrate and benchmark local/offline speech recognition and speech synthesis.

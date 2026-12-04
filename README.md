@@ -16,6 +16,9 @@ Our central product requirement is that **basic AI assistance must work without 
 - A reviewed single-turn and multi-turn conversational JSONL standard, validation command and language-by-language tokenizer benchmark.
 - Response-only supervised fine-tuning from a NECPRA base checkpoint.
 - A local task-evaluation harness for comparing generated answers with a held-out reference set.
+- Offline BM25 retrieval over approved local knowledge files, with source-attributed context prompts.
+- User-confirmed local memory add/list/update/delete primitives.
+- A permission-checked local tool registry with explicit confirmation for consequential actions.
 
 **Important:** the repository is still a research foundation. The model architecture and scripts exist, but no useful trained NECPRA weights, trained instruction-tuned assistant, Android runtime package or measured phone performance are being claimed. The fine-tuning code is implemented, but it has not yet been run on a sufficiently large reviewed dataset. The small synthetic seed is not sufficient to create a capable assistant.
 
@@ -30,9 +33,9 @@ Our central product requirement is that **basic AI assistance must work without 
 
 ## Repository map
 
-- `docs/` — architecture, roadmap, data policy, offline plan, dataset standard and training runbook.
+- `docs/` — architecture, roadmap, data policy, offline plan, dataset standard, training runbook and local knowledge/tool guides.
 - `configs/` — reproducible model and training configuration.
-- `necpra_ai/` — tokenizer, transformer, corpus validation and model foundations.
+- `necpra_ai/` — tokenizer, transformer, corpus validation, retrieval, memory and local tool foundations.
 - `tests/` — automated tests.
 - `scripts/` — local dataset, tokenizer, training, benchmark and evaluation commands.
 - `data/` — local-only datasets; raw data is git-ignored.
@@ -108,6 +111,10 @@ python scripts/evaluate_tasks.py --checkpoint checkpoints/necpra-instruct.pt --t
 ```
 
 The trainer calculates loss only on assistant messages and saves the best observed validation checkpoint. The task evaluator reports normalised exact match, which is only a narrow automatic metric and must be supplemented with human semantic review. See [the instruction training guide](docs/INSTRUCTION_TRAINING.md).
+
+## Local knowledge, memory and app tools
+
+The repository includes a local BM25 index for approved TXT/Markdown help content, a user-confirmed SQLite memory prototype for non-sensitive preferences, and a registry for app-owned handlers that checks permissions and confirmation. These are reusable local foundations, not a finished semantic retrieval or NECPRA integration. Production memory must use encrypted app storage, and app handlers must validate arguments and read authoritative local state. See [local knowledge, memory and tools](docs/LOCAL_KNOWLEDGE_MEMORY_TOOLS.md).
 
 ## Current status
 
