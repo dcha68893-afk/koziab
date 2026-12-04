@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "necpra-ai"
+version = "0.1.0"
+description = "NECPRA-owned language model research and training foundation"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "torch>=2.3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+include = ["necpra_ai*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
