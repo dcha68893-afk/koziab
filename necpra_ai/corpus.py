@@ -22,10 +22,10 @@ def _validate_messages(messages, line_number: int) -> None:
         raise ValueError(f"line {line_number}: messages must contain at least two turns")
     previous_role = None
     for turn_number, message in enumerate(messages, start=1):
-        if not isinstance(message, dict) or set(("role", "content")) - message.keys():
+        if not isinstance(message, dict) or not {"role", "content"} <= message.keys():
             raise ValueError(f"line {line_number}: message {turn_number} needs role and content")
         role, content = message["role"], message["content"]
-        if role not in {"user", "assistant"}:
+        if not isinstance(role, str) or role not in {"user", "assistant"}:
             raise ValueError(f"line {line_number}: only user and assistant roles are supported")
         if not isinstance(content, str) or not content.strip():
             raise ValueError(f"line {line_number}: message content must be non-empty text")
@@ -75,14 +75,15 @@ def validate_records(records: Iterable[dict]) -> dict:
         if row["status"] != "approved":
             raise ValueError(f"line {line_number}: record {record_id!r} is not approved")
         source = row["source"]
-        if not isinstance(source, dict) or REQUIRED_SOURCE_FIELDS - source.keys():
+        if not isinstance(source, dict) or not REQUIRED_SOURCE_FIELDS <= source.keys():
             raise ValueError(f"line {line_number}: source needs kind, reference and permission")
         if not all(isinstance(source[key], str) and source[key].strip()
                    for key in REQUIRED_SOURCE_FIELDS):
             raise ValueError(f"line {line_number}: source fields must be non-empty strings")
-        if source["permission"] not in SUPPORTED_PERMISSIONS:
+        permission = source["permission"]
+        if permission not in SUPPORTED_PERMISSIONS:
             raise ValueError(f"line {line_number}: permission is not an approved rights basis")
-        if source["permission"] == "consent" and not source.get("consent_record"):
+        if permission == "consent" and not source.get("consent_record"):
             raise ValueError(f"line {line_number}: consent records need consent_record")
         if not isinstance(source.get("reviewed_by"), str) or not source["reviewed_by"].strip():
             raise ValueError(f"line {line_number}: record must identify its human reviewer")

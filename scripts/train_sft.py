@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 from pathlib import Path
 
 import torch
@@ -12,6 +13,18 @@ from necpra_ai.config import ModelConfig
 from necpra_ai.instruction import encode_instruction, load_approved_examples, make_batch
 from necpra_ai.model import LanguageModel
 from necpra_ai.tokenizer import ByteBPETokenizer, ByteTokenizer
+
+
+def content_fingerprint(row: dict) -> str:
+    if "messages" in row:
+        content = [{"role": item["role"], "content": " ".join(item["content"].split()).casefold()}
+                   for item in row["messages"]]
+    else:
+        content = [
+            {"role": "user", "content": " ".join(row["prompt"].split()).casefold()},
+            {"role": "assistant", "content": " ".join(row["response"].split()).casefold()},
+        ]
+    return hashlib.sha256(json.dumps(content, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def main() -> None:
@@ -43,6 +56,10 @@ def main() -> None:
             raise ValueError("checkpoint tokenizer vocabulary does not match model configuration")
         train_rows = load_approved_examples(args.train_file)
         val_rows = load_approved_examples(args.validation_file)
+        train_hashes = {content_fingerprint(row) for row in train_rows}
+        val_hashes = {content_fingerprint(row) for row in val_rows}
+        if train_hashes & val_hashes:
+            raise ValueError("training and validation files contain duplicate conversation content")
         train_examples = [encode_instruction(row, tokenizer, config.block_size) for row in train_rows]
         val_examples = [encode_instruction(row, tokenizer, config.block_size) for row in val_rows]
     except (OSError, UnicodeDecodeError, KeyError, TypeError, ValueError, RuntimeError) as exc:
@@ -54,18 +71,39 @@ def main() -> None:
     model.load_state_dict(checkpoint["model_state"])
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
 
-    def loss_for(examples):
-        x, y = make_batch(examples, args.batch_size, config.block_size, device)
+    def training_loss():
+        x, y = make_batch(train_examples, args.batch_size, config.block_size, device)
         logits, _ = model(x)
-        return F.cross_entropy(
-            logits.reshape(-1, logits.size(-1)), y.reshape(-1), ignore_index=-100
-        )
+        return F.cross_entropy(logits.reshape(-1, logits.size(-1)),
+                               y.reshape(-1), ignore_index=-100)
+
+    def validation_loss() -> float:
+        total_loss = 0.0
+        total_targets = 0
+        for start in range(0, len(val_examples), args.batch_size):
+            batch = val_examples[start:start + args.batch_size]
+            x = torch.zeros((len(batch), config.block_size), dtype=torch.long)
+            y = torch.full((len(batch), config.block_size), -100, dtype=torch.long)
+            for index, (inputs, labels) in enumerate(batch):
+                length = min(len(inputs), config.block_size)
+                x[index, :length] = torch.tensor(inputs[:length], dtype=torch.long)
+                y[index, :length] = torch.tensor(labels[:length], dtype=torch.long)
+            x, y = x.to(device), y.to(device)
+            logits, _ = model(x)
+            total_loss += float(F.cross_entropy(
+                logits.reshape(-1, logits.size(-1)), y.reshape(-1),
+                ignore_index=-100, reduction="sum"
+            ).item())
+            total_targets += int((y != -100).sum().item())
+        if total_targets == 0:
+            raise ValueError("validation data contains no assistant response targets")
+        return total_loss / total_targets
 
     best_validation = float("inf")
     best_state = None
     for step in range(1, args.steps + 1):
         model.train()
-        loss = loss_for(train_examples)
+        loss = training_loss()
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -73,10 +111,10 @@ def main() -> None:
         if step == 1 or step % 50 == 0 or step == args.steps:
             model.eval()
             with torch.no_grad():
-                validation_loss = float(loss_for(val_examples).item())
-            print(f"step={step} train_loss={loss.item():.4f} validation_loss={validation_loss:.4f}")
-            if validation_loss < best_validation:
-                best_validation = validation_loss
+                measured_validation = validation_loss()
+            print(f"step={step} train_loss={loss.item():.4f} validation_loss={measured_validation:.4f}")
+            if measured_validation < best_validation:
+                best_validation = measured_validation
                 best_state = {key: value.detach().cpu().clone()
                               for key, value in model.state_dict().items()}
 
@@ -89,6 +127,8 @@ def main() -> None:
         "tokenizer_state": checkpoint.get("tokenizer_state"),
         "training_objective": "supervised-instruction-v1",
         "base_checkpoint_sha256": hashlib.sha256(args.base_checkpoint.read_bytes()).hexdigest(),
+        "train_data_sha256": hashlib.sha256(args.train_file.read_bytes()).hexdigest(),
+        "validation_data_sha256": hashlib.sha256(args.validation_file.read_bytes()).hexdigest(),
         "train_examples": len(train_examples),
         "validation_examples": len(val_examples),
         "seed": args.seed,
