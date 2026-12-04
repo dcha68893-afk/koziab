@@ -28,13 +28,17 @@ class PreparationReport:
 
 
 def _normalise_document(value: str) -> str:
-    value = value.replace("\ufeff", "")
-    value = unicodedata.normalize("NFC", value)
-    lines = [line.strip() for line in value.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    value = unicodedata.normalize("NFC", value.replace("\ufeff", ""))
+    lines = [
+        line.strip()
+        for line in value.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    ]
     return "\n".join(line for line in lines if line).strip()
 
 
-def _read_documents(source_dir: Path, min_characters: int) -> tuple[list[str], list[dict[str, str]], int, int, int]:
+def _read_documents(
+    source_dir: Path, min_characters: int
+) -> tuple[list[str], list[dict[str, str]], int, int, int]:
     files = sorted(path for path in source_dir.rglob("*.txt") if path.is_file())
     if not files:
         raise ValueError(f"No .txt source files found in {source_dir}")
@@ -49,11 +53,13 @@ def _read_documents(source_dir: Path, min_characters: int) -> tuple[list[str], l
             raw = path.read_text(encoding="utf-8-sig")
         except UnicodeDecodeError as exc:
             raise ValueError(f"Source is not valid UTF-8: {path}") from exc
-        source_records.append({
-            "path": path.relative_to(source_dir).as_posix(),
-            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-        })
-        # Blank-line-separated blocks are treated as independent documents.
+
+        source_records.append(
+            {
+                "path": path.relative_to(source_dir).as_posix(),
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            }
+        )
         for block in raw.replace("\r\n", "\n").replace("\r", "\n").split("\n\n"):
             total += 1
             document = _normalise_document(block)
@@ -97,22 +103,18 @@ def prepare_dataset(
     if train_ratio + validation_ratio >= 1:
         raise ValueError("train_ratio + validation_ratio must leave a test split")
 
-    documents, source_records, total, rejected_or_duplicates = _read_documents(
+    documents, source_records, total, rejected_count, duplicate_count = _read_documents(
         source_dir, min_characters
     )
-    duplicate_count = total - len(documents) - (rejected_or_duplicates - (total - len(documents) - rejected_or_duplicates))
-    # Recount exact duplicates separately for a transparent report.
-    rejected_count = 0
-    duplicate_count = 0
-    # _read_documents returns the combined count; determine the split from source blocks.
-    # The manifest still records the combined rejected count if exact attribution is unavailable.
     rng = random.Random(seed)
     rng.shuffle(documents)
 
     count = len(documents)
     train_end = min(max(1, int(count * train_ratio)), count - 2)
-    validation_end = max(train_end + 1, int(count * (train_ratio + validation_ratio)))
-    validation_end = min(validation_end, count - 1)
+    validation_end = min(
+        max(train_end + 1, int(count * (train_ratio + validation_ratio))),
+        count - 1,
+    )
     train_docs = documents[:train_end]
     validation_docs = documents[train_end:validation_end]
     test_docs = documents[validation_end:]
@@ -126,14 +128,16 @@ def prepare_dataset(
         "test.txt": test_docs,
     }
     for filename, items in splits.items():
-        (output_dir / filename).write_text("\n\n".join(items) + "\n", encoding="utf-8")
+        (output_dir / filename).write_text(
+            "\n\n".join(items) + "\n", encoding="utf-8"
+        )
 
     report = PreparationReport(
         source_files=len(source_records),
         source_documents=total,
         unique_documents=count,
-        duplicate_documents=0,
-        rejected_documents=rejected_or_duplicates,
+        duplicate_documents=duplicate_count,
+        rejected_documents=rejected_count,
         train_documents=len(train_docs),
         validation_documents=len(validation_docs),
         test_documents=len(test_docs),
@@ -162,6 +166,7 @@ def prepare_dataset(
         },
     }
     (output_dir / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
     )
     return report
