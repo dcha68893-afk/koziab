@@ -78,7 +78,7 @@ python scripts/generate.py --checkpoint checkpoints/first-run.pt --prompt "Habar
 
 This local inference command reads the checkpoint and runs on CPU or an available CUDA GPU. It does not call a hosted model.
 
-Read [the offline-first plan](docs/OFFLINE_FIRST.md), [roadmap](docs/ROADMAP.md), and [architecture](docs/ARCHITECTURE.md).
+Read [the offline-first plan](docs/OFFLINE_FIRST.md), [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md), and [Kenyan-language corpus plan](docs/KENYAN_CORPUS_PLAN.md). The repository includes a small [original Kenyan-language seed set](data/seed/README.md) for pipeline experiments only; it is not large enough to train a capable chatbot.
 
 ## Current status
 
